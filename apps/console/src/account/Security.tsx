@@ -265,7 +265,7 @@ export function Security() {
           aria-label="Passkeys"
           empty={
             <EmptyState kind="empty" size="inline" headingLevel={3} heading="Your account is protected by a password only">
-              Add a passkey, and signing in asks for your phone or laptop as well as your password.
+              Add a passkey, and you can sign in with your phone or laptop alone — no password to type.
             </EmptyState>
           }
         >
