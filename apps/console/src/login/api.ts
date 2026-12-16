@@ -59,12 +59,30 @@ export const answerTrust = (uid: string, csrf: string, trust: boolean): Promise<
 
 export const submitCode = (uid: string, csrf: string, code: string): Promise<StepResult> => post(uid, '/totp', { csrf, code });
 
-/** Runs the passkey ceremony end to end: options from the server, browser prompt, verification. */
-export async function signInWithPasskey(uid: string, csrf: string): Promise<StepResult> {
+/**
+ * Runs the passkey ceremony end to end: options from the server, browser prompt, verification.
+ * Before an email is known the server asks for any passkey this site has, so the passkey alone
+ * signs the person in. `autofill` waits quietly in the email field's suggestions (conditional UI)
+ * instead of opening a prompt; starting another ceremony, or `cancelPasskeyAutofill`, ends it.
+ */
+export async function signInWithPasskey(uid: string, csrf: string, options: { autofill?: boolean } = {}): Promise<StepResult> {
   const { startAuthentication } = await import('@simplewebauthn/browser');
-  const options = (await post(uid, '/passkey/begin', {})) as unknown as Parameters<typeof startAuthentication>[0]['optionsJSON'];
-  const response = await startAuthentication({ optionsJSON: options });
+  const optionsJSON = (await post(uid, '/passkey/begin', {})) as unknown as Parameters<typeof startAuthentication>[0]['optionsJSON'];
+  const response = await startAuthentication({ optionsJSON, useBrowserAutofill: options.autofill === true });
   return post(uid, '/passkey/finish', { csrf, response });
+}
+
+/** What this browser can do with passkeys, asked before anything is offered. */
+export async function passkeySupport(): Promise<{ prompt: boolean; autofill: boolean }> {
+  const { browserSupportsWebAuthn, browserSupportsWebAuthnAutofill } = await import('@simplewebauthn/browser');
+  const prompt = browserSupportsWebAuthn();
+  return { prompt, autofill: prompt && (await browserSupportsWebAuthnAutofill()) };
+}
+
+/** Ends a waiting autofill ceremony, so the email field stops offering passkeys. */
+export async function cancelPasskeyAutofill(): Promise<void> {
+  const { WebAuthnAbortService } = await import('@simplewebauthn/browser');
+  WebAuthnAbortService.cancelCeremony();
 }
 
 /** Sign-in approval on the phone (AUTH-T-10.5): the number this browser shows. */

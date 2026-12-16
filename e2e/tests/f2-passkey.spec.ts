@@ -28,6 +28,34 @@ async function addVirtualAuthenticator(page: Page): Promise<CDPSession> {
   return client;
 }
 
+/**
+ * The virtual authenticator answers a passkey waiting in the email field's autofill the moment the
+ * page loads, with nobody choosing it — a person would have to pick it from the suggestions. So the
+ * steps that are about something else turn autofill off, and one step turns it back on to test it.
+ */
+/** The parts of the page's globals these scripts touch; the e2e project has no DOM types. */
+interface PageGlobals {
+  PublicKeyCredential: { isConditionalMediationAvailable: () => Promise<boolean> };
+  d3RealConditionalMediation?: () => Promise<boolean>;
+}
+
+async function withoutPasskeyAutofill(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const page = globalThis as unknown as PageGlobals;
+    const real = page.PublicKeyCredential.isConditionalMediationAvailable.bind(page.PublicKeyCredential);
+    page.d3RealConditionalMediation = real;
+    page.PublicKeyCredential.isConditionalMediationAvailable = () => Promise.resolve(false);
+  });
+}
+
+/** Init scripts run in the order they were added, so this one undoes the one above. */
+async function withPasskeyAutofill(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const page = globalThis as unknown as PageGlobals;
+    if (page.d3RealConditionalMediation) page.PublicKeyCredential.isConditionalMediationAvailable = page.d3RealConditionalMediation;
+  });
+}
+
 async function signInWithPassword(page: Page): Promise<void> {
   await page.goto('/');
   await page.getByRole('link', { name: 'Sign in with D3 Auth' }).click();
@@ -49,6 +77,7 @@ test.describe('F2 passkeys', () => {
 
   test('a person enrols a passkey and then signs in with it', async ({ page }) => {
     await addVirtualAuthenticator(page);
+    await withoutPasskeyAutofill(page);
     await signInWithPassword(page);
 
     // Enrol from the account area.
@@ -65,6 +94,13 @@ test.describe('F2 passkeys', () => {
         return (await res.json()) as { passkeys: { id: string }[] };
       });
     expect((await listFactors()).passkeys).toHaveLength(1);
+
+    // The passkey on its own is a way in: no email, no password (REQ-034).
+    await signOut(page);
+    await page.goto('/login');
+    await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
+    await continueIfAsked(page);
+    await expect(page.locator('#signed-in')).toBeVisible();
 
     // Sign out of the provider, then sign in again using the passkey as the second factor.
     await signOut(page);
@@ -103,6 +139,13 @@ test.describe('F2 passkeys', () => {
     await expect(page.getByText('One more step')).toBeVisible();
     await page.getByRole('button', { name: 'Use a passkey' }).click();
     await page.getByRole('button', { name: 'Not this time' }).click();
+    await expect(page.locator('#signed-in')).toBeVisible();
+
+    // The email field offers the passkey too: chosen from the suggestions, it signs in outright.
+    await withPasskeyAutofill(page);
+    await signOut(page);
+    await page.goto('/login');
+    await continueIfAsked(page);
     await expect(page.locator('#signed-in')).toBeVisible();
 
     // Leave the account as it was found: the virtual authenticator dies with this browser, so a

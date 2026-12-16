@@ -1,12 +1,25 @@
 import { Alert, Button, CodeInput, FormActions, FormField, Input, PasswordInput, Section, Skeleton, Stack } from '@d3cloud/ui';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ContinueAs } from './ContinueAs';
-import { answerTrust, loadInteraction, signInWithPasskey, submitCode, submitEmail, submitPassword, type InteractionView, type StepResult } from './api';
+import {
+  answerTrust,
+  cancelPasskeyAutofill,
+  loadInteraction,
+  passkeySupport,
+  signInWithPasskey,
+  submitCode,
+  submitEmail,
+  submitPassword,
+  type InteractionView,
+  type StepResult,
+} from './api';
 import { LoginLayout, troubleFooter } from './LoginLayout';
 import { PhoneApproval } from './PhoneApproval';
 
 // I-1, I-2, I-3: sign in, phone first. Email, then password, then — for anyone with a factor — the
-// passkey or the code, then the trusted-browser offer (REQ-076).
+// passkey or the code, then the trusted-browser offer (REQ-076). Or, before any of that, a passkey
+// on its own (REQ-034): offered in the email field's suggestions and as a button, it signs the
+// person in without an email or a password.
 //
 // Each step is a real <form> with a real action, so it works with JavaScript off and for simple
 // automated browsers; React intercepts the submit to avoid a full page load when it can. A field
@@ -38,6 +51,9 @@ export function SignIn({ uid }: Props) {
   const passwordRef = useRef<HTMLInputElement>(null);
   const [password, setPassword] = useState(() => typedIntoFallback('password'));
   const [code, setCode] = useState('');
+  const [passkeys, setPasskeys] = useState({ prompt: false, autofill: false });
+  // Bumped to start a fresh autofill wait after one ended without signing anybody in.
+  const [autofillRound, setAutofillRound] = useState(0);
 
   useEffect(() => {
     loadInteraction(uid)
@@ -49,6 +65,15 @@ export function SignIn({ uid }: Props) {
         setFailed(true);
       });
   }, [uid]);
+
+  useEffect(() => {
+    passkeySupport()
+      .then(setPasskeys)
+      .catch(() => {
+        // No WebAuthn here: the email and password are the way in, as they always were.
+        setPasskeys({ prompt: false, autofill: false });
+      });
+  }, []);
 
   useEffect(() => {
     if (retryAfter <= 0) return;
@@ -64,7 +89,7 @@ export function SignIn({ uid }: Props) {
     if (view?.step === 'password') passwordRef.current?.focus();
   }, [view?.step]);
 
-  function apply(result: StepResult) {
+  const apply = useCallback((result: StepResult) => {
     if (result.redirectTo) {
       window.location.assign(result.redirectTo);
       return;
@@ -89,7 +114,30 @@ export function SignIn({ uid }: Props) {
           }
         : current,
     );
-  }
+  }, []);
+
+  // While the email is being asked for, a passkey waits in the field's autofill suggestions.
+  // Leaving the step, or pressing the passkey button, ends the wait.
+  const identifying = view?.step === 'identify';
+  const identifyCsrf = identifying ? view.csrf : undefined;
+  useEffect(() => {
+    if (!identifyCsrf || !passkeys.autofill) return;
+    let live = true;
+    signInWithPasskey(uid, identifyCsrf, { autofill: true })
+      .then((result) => {
+        if (!live) return;
+        apply(result);
+        if (result.error) setAutofillRound((round) => round + 1);
+      })
+      .catch(() => {
+        // Cancelled, or the button took over: either way the email field still works.
+        live = false;
+      });
+    return () => {
+      live = false;
+      void cancelPasskeyAutofill();
+    };
+  }, [uid, identifyCsrf, passkeys.autofill, autofillRound, apply]);
 
   async function onSubmit(event: React.SyntheticEvent) {
     if (!view) return;
@@ -166,6 +214,8 @@ export function SignIn({ uid }: Props) {
       setMessage(undefined);
     } finally {
       setBusy(false);
+      // The button's prompt replaced the autofill wait; put it back for the next try.
+      if (view?.step === 'identify') setAutofillRound((round) => round + 1);
     }
   }
 
@@ -298,7 +348,8 @@ export function SignIn({ uid }: Props) {
             <Input
               name="email"
               type="email"
-              autoComplete="username"
+              // `webauthn` lets the browser list this site's passkeys among the suggestions.
+              autoComplete={passkeys.autofill ? 'username webauthn' : 'username'}
               inputMode="email"
               autoFocus
               required
@@ -322,7 +373,18 @@ export function SignIn({ uid }: Props) {
             />
           </FormField>
         )}
-        <FormActions layout="stack">
+        <FormActions
+          layout="stack"
+          {...(view.step === 'identify' && passkeys.prompt
+            ? {
+                leading: (
+                  <Button variant="secondary" size="lg" disabled={busy} onClick={() => void usePasskey(view.csrf)}>
+                    Sign in with a passkey
+                  </Button>
+                ),
+              }
+            : {})}
+        >
           <Button type="submit" variant="primary" size="lg" loading={busy} disabled={throttled}>
             {view.step === 'identify' ? 'Continue' : 'Sign in'}
           </Button>
