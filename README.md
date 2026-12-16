@@ -80,8 +80,9 @@ your first app — **Apps → Add an app** — and give somebody access.
 > **Keep the KEK.** It wraps every TOTP secret and signing key at rest, and **no backup contains
 > it**. Lose it and those are unrecoverable. Put it in a password manager before the first boot.
 
-Full install, deploy, rollback, backup, break-glass and key-rotation procedures are in
-[`docs/runbooks/`](docs/runbooks/). What an app needs from D3 Auth, and what D3 Auth expects of an
+The whole install — a tunnel or reverse proxy in front (the base compose file publishes no port),
+mail, the seed file and backups — is [`docs/install.md`](docs/install.md). Deploy, rollback,
+backup, break-glass and key-rotation procedures are in [`docs/runbooks/`](docs/runbooks/). What an app needs from D3 Auth, and what D3 Auth expects of an
 app, is in [`docs/consumer-contract.md`](docs/consumer-contract.md).
 
 ## Connecting an app

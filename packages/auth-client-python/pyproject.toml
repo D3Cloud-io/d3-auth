@@ -1,8 +1,9 @@
 [project]
 name = "d3auth-client"
-version = "0.0.0"
+version = "0.1.0"
 license = "Apache-2.0"
 description = "D3 Auth relying-party helper for FastAPI/Starlette, over Authlib"
+readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
   "authlib>=1.3",
@@ -11,8 +12,14 @@ dependencies = [
   "starlette>=0.37",
 ]
 
+[project.urls]
+Homepage = "https://github.com/D3Cloud-io/d3-auth"
+Documentation = "https://github.com/D3Cloud-io/d3-auth/blob/main/docs/consumer-contract.md"
+
 [project.optional-dependencies]
-fastapi = ["fastapi>=0.110"]
+# python-multipart: the back-channel route reads a form field, and FastAPI refuses to build a
+# form route without it — at import time, in the app that mounts it.
+fastapi = ["fastapi>=0.110", "python-multipart>=0.0.9"]
 dev = ["pytest>=8", "pytest-asyncio>=0.23"]
 
 [build-system]

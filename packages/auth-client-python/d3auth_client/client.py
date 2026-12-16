@@ -241,8 +241,12 @@ class D3AuthClient:
     async def refresh(self, refresh_token: str) -> Session:
         """Renews the access token *and* the roles, because roles change between renewals."""
         # As in `finish_sign_in`: the endpoint comes from the metadata, never as a `url` kwarg.
+        # `scope=None` leaves the scope out of the request, which RFC 6749 §6 reads as "what was
+        # granted". Without it Authlib sends the client's whole configured scope, and a provider
+        # that granted less (D3 Auth grants only what the app is allowed) refuses every renewal
+        # with `invalid_scope`.
         tokens = await self.app.fetch_access_token(
-            grant_type="refresh_token", refresh_token=refresh_token
+            grant_type="refresh_token", refresh_token=refresh_token, scope=None
         )
         # Userinfo answers both halves at once: whose token this is, and what they may do with
         # it. Asking only for the roles left every renewed session identified as `sub=""`, which

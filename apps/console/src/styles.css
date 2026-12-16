@@ -51,3 +51,13 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.08em;
 }
+
+/* Text fields on a touch screen. The library's fields are 13px, and iOS zooms the whole page in
+   when a field under 16px takes focus — the sign-in page then sits half off the screen until
+   pinched back. 16px on coarse pointers only, so the desktop layout keeps the library's size.
+   Belongs in @d3cloud/ui's Input; here until it is. */
+@media (pointer: coarse) {
+  .d3-inp__control {
+    font-size: var(--text-16);
+  }
+}

@@ -1,0 +1,4 @@
+# The client from this repository; from PyPI once published: d3auth-client[fastapi]
+-e ../../packages/auth-client-python[fastapi]
+uvicorn>=0.30
+itsdangerous>=2.2
