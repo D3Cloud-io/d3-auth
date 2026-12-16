@@ -186,3 +186,21 @@ async def test_a_token_signed_by_the_wrong_key_is_not_believed(provider, key) ->
             start=start,
             redirect_uri=REDIRECT,
         )
+
+
+async def test_a_renewal_asks_for_no_more_than_was_granted(provider) -> None:
+    """A refresh names no scope, so it means "what was granted" (RFC 6749 §6).
+
+    Authlib adds the client's configured scope to a token request unless told otherwise. D3 Auth
+    grants an app only the scopes it may have, so asking again for the whole configured set was
+    refused as `invalid_scope` — every renewal, in every app, the first time one was tried.
+    """
+    client = client_for(provider)
+
+    session = await client.refresh("a-refresh-token")
+
+    (body,) = provider.token_requests
+    assert body["grant_type"] == ["refresh_token"]
+    assert body["refresh_token"] == ["a-refresh-token"]
+    assert "scope" not in body
+    assert session.identity.sub == "01J-a-stable-subject"

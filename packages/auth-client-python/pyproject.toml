@@ -12,7 +12,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-fastapi = ["fastapi>=0.110"]
+# python-multipart: the back-channel route reads a form field, and FastAPI refuses to build a
+# form route without it — at import time, in the app that mounts it.
+fastapi = ["fastapi>=0.110", "python-multipart>=0.0.9"]
 dev = ["pytest>=8", "pytest-asyncio>=0.23"]
 
 [build-system]
