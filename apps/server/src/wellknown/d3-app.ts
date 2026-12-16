@@ -26,8 +26,9 @@ export function d3AppManifestRouter(input: { issuer: string; version?: string | 
       me: `${base}/api/me`,
       link: null,
       inviteAccept: null,
-      // Deleting your account from D3 Constellation (AUTH-T-10.3); inviteAccept stays null while
-      // sign-in is the browser's alone (AUTH-ADR-008).
+      // Deleting your account from D3 Constellation (AUTH-T-10.3). inviteAccept is null for good:
+      // an invite is accepted in the browser, where the set-up wizard already is, for the same
+      // reason sign-in is the browser's alone (AUTH-ADR-008; AUTH-T-10.2 cancelled 2026-12-16).
       deleteAccount: `${base}/api/account/delete`,
       relayRegister: `${base}/api/push/native/register`,
       accountApps: `${base}/api/account/apps`,
