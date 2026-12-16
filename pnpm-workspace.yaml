@@ -48,3 +48,7 @@ ignoredBuiltDependencies:
 # Remove once 3.34.x has aged past the window.
 overrides:
   '@smithy/core': 3.33.3
+  # CVE-2026-137199 (command injection on Windows when spawning batch files): 7.0.6 is pulled in
+  # by argon2's cross-env, eslint and prisma's foreground-child. 7.1.2 is past the release-age
+  # window. Remove once every one of them asks for ^7.1.0 itself (AUTH-T-007).
+  cross-spawn: ^7.1.2
