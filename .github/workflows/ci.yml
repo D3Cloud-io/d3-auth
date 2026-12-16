@@ -75,6 +75,13 @@ jobs:
         run: pip install -e './packages/auth-client-python[fastapi,dev]'
       - name: Contract tests (REQ-090, REQ-093, REQ-098, REQ-099)
         run: python -m pytest packages/auth-client-python -q
+      # Installed from its own requirements in a fresh environment, so a dependency the SDK's
+      # `fastapi` extra forgets (python-multipart, once) fails here rather than in an app.
+      - name: The FastAPI example builds its app (REQ-091)
+        working-directory: examples/fastapi
+        run: |
+          python -m venv /tmp/example && /tmp/example/bin/pip install -q -r requirements.txt
+          /tmp/example/bin/python -c "import main; assert main.app.routes"
 
   integration:
     needs: unit

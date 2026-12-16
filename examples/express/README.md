@@ -1,9 +1,11 @@
 # Express example
 
-A relying party in about a hundred lines: discovery, authorization code + PKCE with `state` and
-`nonce`, identity by `(iss, sub)`, its own session cookie, and RP-initiated logout. It is what the
-[consumer contract](../../docs/) asks every app to do, written out longhand. Phase 3 replaces the
-hand-rolled parts with `@d3cloudio/auth-client`.
+A relying party on [`@d3cloudio/auth-client`](../../packages/auth-client): authorization code +
+PKCE with `state` and `nonce`, identity by `(iss, sub)`, its own session cookie, back-channel and
+RP-initiated logout, and dual login — a local account beside *Sign in with D3 Auth*, linked
+explicitly and unlinked only with the local password, with an `ssoMode` of `off`, `optional` or
+`required`. It is what the [consumer contract](../../docs/consumer-contract.md) asks of every app,
+and the app the end-to-end tests sign in to.
 
 ## Against the local dev stack
 
@@ -15,7 +17,7 @@ open http://localhost:4000
 
 ## Against a deployed D3 Auth
 
-Register a client first (until the console can, that is the seed CLI on the host), then:
+Register the app in the console first (**Apps → Add an app**, a confidential web app, redirect URI `<BASE_URL>/callback`), grant yourself access, then:
 
 ```bash
 cp .env.example .env             # issuer, client id and secret, and this app's own base URL
