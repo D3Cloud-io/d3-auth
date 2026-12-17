@@ -117,7 +117,7 @@ pnpm e2e               # Playwright, phone and desktop, with an axe sweep
 ```
 
 Node 22, TypeScript strict, PostgreSQL 16, pnpm workspaces. Repository layout and the conventions
-this code is held to are in [`CLAUDE.md`](CLAUDE.md).
+this code is held to are in [`AGENTS.md`](AGENTS.md).
 
 This is a personal project shared in the hope it is useful. Issues and questions are welcome;
 please open one before a large pull request, so nobody wastes an afternoon.
