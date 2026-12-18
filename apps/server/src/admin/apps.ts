@@ -34,8 +34,19 @@ export interface AppSummary {
   preset: string | null;
   /** The answers that preset was given. An address and a client id — never a secret. */
   presetInputs: Record<string, string>;
+  /** The registration key that registered it (AUTH-ADR-011); null when it was registered in the console. */
+  registeredByKey: { id: string; name: string } | null;
   createdAt: Date;
 }
+
+/** A registration key acting on an app (AUTH-ADR-011): recorded on the app and on every audit row. */
+export interface ViaKey {
+  id: string;
+  name: string;
+  lookup: string;
+}
+
+const viaDetail = (key: ViaKey | undefined) => (key ? { via: 'registration_key', keyId: key.id, keyName: key.name, keyLookup: key.lookup } : {});
 
 export interface Registered {
   app: AppSummary;
@@ -65,6 +76,7 @@ export interface Apps {
     actorUserId: string;
     /** Set when a preset built the manifest; recorded on the app and in the audit row. */
     preset?: { key: string; inputs: Readonly<Record<string, string>> } | undefined;
+    viaKey?: ViaKey | undefined;
     ip?: string | undefined;
     userAgent?: string | undefined;
   }): Promise<Registered>;
@@ -73,10 +85,11 @@ export interface Apps {
     actorUserId: string;
     /** Required when the diff would remove a role somebody holds (REQ-048). */
     confirmRoleRemoval?: boolean;
+    viaKey?: ViaKey | undefined;
     ip?: string | undefined;
     userAgent?: string | undefined;
   }): Promise<Registered>;
-  rotateSecret(input: { clientId: string; actorUserId: string; ip?: string | undefined }): Promise<{ secret: string }>;
+  rotateSecret(input: { clientId: string; actorUserId: string; viaKey?: ViaKey | undefined; ip?: string | undefined }): Promise<{ secret: string }>;
   setEnabled(input: { clientId: string; enabled: boolean; actorUserId: string; ip?: string | undefined }): Promise<{ tokensRevoked: number }>;
   remove(input: { clientId: string; actorUserId: string; ip?: string | undefined }): Promise<{ tokensRevoked: number }>;
 }
@@ -97,6 +110,7 @@ const EXISTING = {
     include: { _count: { select: { grantRoles: true } } },
   },
   _count: { select: { grants: true } },
+  registeredByKey: { select: { id: true, name: true } },
 } as const;
 
 type AppRow = ExistingApp & {
@@ -108,6 +122,7 @@ type AppRow = ExistingApp & {
   createdAt: Date;
   roles: { key: string; displayName: string; description: string; sortOrder: number; isDefault: boolean; _count: { grantRoles: number } }[];
   _count: { grants: number };
+  registeredByKey: { id: string; name: string } | null;
 };
 
 const summarise = (app: AppRow): AppSummary => ({
@@ -132,6 +147,7 @@ const summarise = (app: AppRow): AppSummary => ({
   people: app._count.grants,
   preset: app.preset,
   presetInputs: inputsOf(app.presetInputs),
+  registeredByKey: app.registeredByKey,
   createdAt: app.createdAt,
 });
 
@@ -200,7 +216,7 @@ export function createApps(deps: { db: Db; hasher: SecretHasher; audit: AuditWri
       return diffManifest(manifest, await load(manifest.client_id));
     },
 
-    async register({ manifest, actorUserId, preset, ip, userAgent }) {
+    async register({ manifest, actorUserId, preset, viaKey, ip, userAgent }) {
       if (await load(manifest.client_id)) {
         throw new AppError('already_exists', `An app with the client id "${manifest.client_id}" is already registered.`);
       }
@@ -217,6 +233,7 @@ export function createApps(deps: { db: Db; hasher: SecretHasher; audit: AuditWri
           homeUrl: manifest.home_url ?? null,
           postLogoutRedirectUris: manifest.post_logout_redirect_uris,
           ...(preset ? { preset: preset.key, presetInputs: { ...preset.inputs } } : {}),
+          ...(viaKey ? { registeredByKeyId: viaKey.id } : {}),
         },
       });
       await apply(manifest, created.id);
@@ -232,6 +249,7 @@ export function createApps(deps: { db: Db; hasher: SecretHasher; audit: AuditWri
           clientId: manifest.client_id,
           roles: manifest.roles.map((role) => role.key),
           ...(preset ? { preset: preset.key } : {}),
+          ...viaDetail(viaKey),
         },
       });
 
@@ -239,7 +257,7 @@ export function createApps(deps: { db: Db; hasher: SecretHasher; audit: AuditWri
       return { app, ...(secret ? { secret } : {}), diff: diffManifest(manifest, null) };
     },
 
-    async update({ manifest, actorUserId, confirmRoleRemoval = false, ip, userAgent }) {
+    async update({ manifest, actorUserId, confirmRoleRemoval = false, viaKey, ip, userAgent }) {
       const existing = await load(manifest.client_id);
       if (!existing) throw new AppError('not_found', `No app is registered with the client id "${manifest.client_id}".`);
 
@@ -265,12 +283,13 @@ export function createApps(deps: { db: Db; hasher: SecretHasher; audit: AuditWri
           changed: diff.changed.map((change) => change.field),
           rolesAdded: diff.roles.added.map((role) => role.key),
           rolesRemoved: diff.roles.removed.map((role) => role.key),
+          ...viaDetail(viaKey),
         },
       });
       return { app: summarise(await loadOrThrow(manifest.client_id)), diff };
     },
 
-    async rotateSecret({ clientId, actorUserId, ip }) {
+    async rotateSecret({ clientId, actorUserId, viaKey, ip }) {
       const app = await load(clientId);
       if (!app) throw new AppError('not_found', `No app is registered with the client id "${clientId}".`);
       if (app.clientType !== 'confidential_web') throw new AppError('not_confidential', 'Public apps have no client secret.');
@@ -283,7 +302,7 @@ export function createApps(deps: { db: Db; hasher: SecretHasher; audit: AuditWri
         targetType: 'app',
         targetId: app.id,
         ip,
-        detail: { clientId },
+        detail: { clientId, ...viaDetail(viaKey) },
       });
       // Shown once. Nothing here can print it again.
       return { secret };

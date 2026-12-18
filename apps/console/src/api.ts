@@ -97,6 +97,8 @@ export interface App {
   /** The preset that built it, if one did. */
   preset: string | null;
   presetInputs: Record<string, string>;
+  /** The registration key that registered it (AUTH-ADR-011), or null for the console. */
+  registeredByKey: { id: string; name: string } | null;
   createdAt: string;
 }
 

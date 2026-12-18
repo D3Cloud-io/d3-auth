@@ -31,6 +31,9 @@ export const AUDIT_EVENTS = {
   appEnabled: 'app.enabled',
   appDisabled: 'app.disabled',
   appRemoved: 'app.removed',
+  registrationKeyCreated: 'registration_key.created',
+  registrationKeyRevoked: 'registration_key.revoked',
+  registrationKeyRefused: 'registration_key.refused',
   keyGenerated: 'key.generated',
   keyPromoted: 'key.promoted',
   keyRetired: 'key.retired',
@@ -74,4 +77,4 @@ export const AUDIT_EVENTS = {
 
 export type AuditEventName = (typeof AUDIT_EVENTS)[keyof typeof AUDIT_EVENTS];
 
-export type AuditTargetType = 'user' | 'app' | 'session' | 'signing_key' | 'grant' | 'group';
+export type AuditTargetType = 'user' | 'app' | 'session' | 'signing_key' | 'grant' | 'group' | 'registration_key';

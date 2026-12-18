@@ -5,6 +5,7 @@ import { messageOf, useLoad } from '../shared/load';
 import { useMe } from '../shared/me';
 import { useStepUp } from '../shared/StepUp';
 import { Denied, FactsSkeleton, LoadFailed } from '../shared/states';
+import { RegistrationKeys } from './RegistrationKeys';
 
 // C-10: settings (REQ-071, REQ-109), as a settings page: one Section per concern, each its own form
 // with its own save, and the result where the button was pressed.
@@ -23,7 +24,7 @@ interface SettingsView {
 type Concern = 'mail' | 'alerts' | 'lifetimes';
 type Result = { where: Concern; tone: 'success' | 'danger'; title: string; text: string };
 
-const DESCRIPTION = 'How this system sends mail, who it warns, and how long it trusts a browser.';
+const DESCRIPTION = 'How this system sends mail, who it warns, how long it trusts a browser, and which tools may register apps.';
 
 function ResultAlert({ result, where }: { result: Result | undefined; where: Concern }) {
   if (result?.where !== where) return null;
@@ -287,7 +288,10 @@ export function Settings() {
       ) : state.status === 'failed' ? (
         <LoadFailed what="Settings" message={state.message} onRetry={retry} />
       ) : (
-        <Loaded view={state.data} reload={reload} />
+        <>
+          <Loaded view={state.data} reload={reload} />
+          <RegistrationKeys />
+        </>
       )}
     </Page>
   );

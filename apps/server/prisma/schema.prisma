@@ -77,6 +77,7 @@ model User {
   groupMemberships    GroupMember[]
   invitesSent         Invite[]
   visits              AppVisit[]
+  registrationKeys    RegistrationKey[]
 
   @@map("user")
 }
@@ -271,7 +272,11 @@ model App {
   presetInputs           Json       @default("{}") @map("preset_inputs")
   enabled                Boolean    @default(true)
   createdAt              DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  /// The registration key that registered this app (AUTH-ADR-011). Only apps a key registered can
+  /// be changed with a key; an app registered in the console stays the console's.
+  registeredByKeyId      String?    @map("registered_by_key_id") @db.Uuid
 
+  registeredByKey RegistrationKey? @relation(fields: [registeredByKeyId], references: [id], onDelete: SetNull)
   redirectUris RedirectUri[]
   roles        Role[]
   grants       Grant[]
@@ -279,6 +284,32 @@ model App {
   visits       AppVisit[]
 
   @@map("app")
+}
+
+/// A registration key (AUTH-ADR-011): an owner-issued credential that registers apps from a
+/// manifest, so a new app needs no trip to the console. It can only register, update and rotate
+/// the secret of apps it is allowed to touch, and only with addresses on its host list. It cannot
+/// see or change people, groups, grants or settings. The token is `d3ak_<lookup>_<secret>`; only
+/// the Argon2id of the secret is kept, and the token is shown once.
+model RegistrationKey {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  name         String
+  /// The public half of the token, used to find the row before any hashing.
+  lookup       String    @unique
+  secretHash   String    @map("secret_hash")
+  /// Exact hosts (`notes.example.com`) or one leading wildcard (`*.example.com`). Every address in
+  /// a manifest this key sends must match one.
+  allowedHosts String[]  @map("allowed_hosts")
+  createdById  String?   @map("created_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  expiresAt    DateTime? @map("expires_at") @db.Timestamptz
+  lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz
+
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  apps      App[]
+
+  @@map("registration_key")
 }
 
 model RedirectUri {
