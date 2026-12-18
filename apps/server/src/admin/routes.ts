@@ -18,6 +18,8 @@ import type { MailAdapter } from '../mail/adapter.js';
 import type { Invites } from './invites.js';
 import { parseManifest, type Manifest } from './manifest.js';
 import { buildFromPreset, connectionFor, describePreset, findPreset, PRESETS, previewSheet } from './presets/index.js';
+import { RegistrationKeyError, type RegistrationKeys } from './registration-keys.js';
+import { REGISTER_API } from './register-routes.js';
 
 // The console's API for the people side of the house (C-1, C-3). Phase 3 adds apps, grants and
 // groups here; this is the part Phase 2 needs to put a real person on the system.
@@ -31,6 +33,8 @@ export interface AdminDeps {
   apps: Apps;
   grants: Grants;
   groups: Groups;
+  /** Owner-issued keys that register apps without the console (AUTH-ADR-011). */
+  registrationKeys: RegistrationKeys;
   settings: Settings;
   mail: MailAdapter;
   /** Used in copy the console shows to people, e.g. "Ask Matthew" (REQ-087). */
@@ -66,6 +70,7 @@ export function adminRouter({
   apps,
   grants,
   groups,
+  registrationKeys,
   settings,
   mail,
   operatorDisplayName,
@@ -710,6 +715,57 @@ export function adminRouter({
     auth.requireFreshOwner,
     appAction((clientId, req, _res, actorUserId) => apps.remove({ clientId, actorUserId, ip: clientIp(req) })),
   );
+
+  // Registration keys (AUTH-ADR-011). Owner-only, and making or revoking one needs fresh proof:
+  // a key registers apps in the owner's name. The token is in the create answer and nowhere else.
+  const onKeyError = (err: unknown, res: Response, next: NextFunction): void => {
+    if (err instanceof RegistrationKeyError) {
+      res.status(err.code === 'not_found' ? 404 : 400).json({ error: err.code, message: err.message, problems: err.problems });
+      return;
+    }
+    next(err);
+  };
+
+  router.get(`${ADMIN_API}/registration-keys`, auth.requireOwner, (_req, res, next) => {
+    void (async () => {
+      try {
+        res.set('Cache-Control', 'no-store').json({ keys: await registrationKeys.list(), issuer, api: `${issuer}${REGISTER_API}` });
+      } catch (err) {
+        next(err);
+      }
+    })();
+  });
+
+  router.post(`${ADMIN_API}/registration-keys`, auth.requireFreshOwner, body, (req, res, next) => {
+    void (async () => {
+      try {
+        const input = (req.body ?? {}) as { name?: unknown; allowedHosts?: unknown; expiresInDays?: unknown };
+        const { user } = consoleUserOf(res);
+        const made = await registrationKeys.create({
+          name: input.name,
+          allowedHosts: input.allowedHosts,
+          expiresInDays: input.expiresInDays,
+          actorUserId: user.id,
+          ip: clientIp(req),
+        });
+        res.status(201).set('Cache-Control', 'no-store').json({ ...made, issuer, api: `${issuer}${REGISTER_API}` });
+      } catch (err) {
+        onKeyError(err, res, next);
+      }
+    })();
+  });
+
+  router.post<{ id: string }>(`${ADMIN_API}/registration-keys/:id/revoke`, auth.requireFreshOwner, (req, res, next) => {
+    void (async () => {
+      try {
+        const { user } = consoleUserOf(res);
+        await registrationKeys.revoke({ id: req.params.id, actorUserId: user.id, ip: clientIp(req) });
+        res.json({ revoked: true });
+      } catch (err) {
+        onKeyError(err, res, next);
+      }
+    })();
+  });
 
   // Grants (REQ-049). Admins hand out access; apps themselves are owner-only above.
   const onGrantError = (err: unknown, res: Response, next: NextFunction): void => {

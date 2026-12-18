@@ -216,6 +216,11 @@ export function AppDetail({ clientId }: { clientId: string }) {
           <DescriptionItem term="Registered" numeric>
             {day(view.createdAt)}
           </DescriptionItem>
+          {view.registeredByKey ? (
+            <DescriptionItem term="Registered with">
+              The key “{view.registeredByKey.name}”, which can also update it and give it a new secret.
+            </DescriptionItem>
+          ) : null}
         </DescriptionList>
       </Section>
 

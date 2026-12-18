@@ -198,6 +198,43 @@ export function alertRules(options: { backupsConfigured: boolean }): AlertRule[]
         };
       },
     },
+    {
+      // AUTH-ADR-011: a key registers apps in the owner's name, so the owner hears about every use.
+      name: 'registration_key_used',
+      subject: 'A registration key was made or used',
+      quietFor: 0,
+      async check(db, since) {
+        const rows = (
+          await eventsSince(
+            db,
+            [AUDIT_EVENTS.registrationKeyCreated, AUDIT_EVENTS.appRegistered, AUDIT_EVENTS.appUpdated, AUDIT_EVENTS.appSecretRotated],
+            since,
+          )
+        ).filter((row) => row.event === AUDIT_EVENTS.registrationKeyCreated || (row.detail as { via?: string }).via === 'registration_key');
+        if (rows.length === 0) return undefined;
+        const line = (row: (typeof rows)[number]): string => {
+          const detail = row.detail as { name?: string; keyName?: string; clientId?: string; allowedHosts?: string[] };
+          switch (row.event) {
+            case AUDIT_EVENTS.registrationKeyCreated:
+              return `${when(row.at)}  key "${detail.name ?? '?'}" made, for ${(detail.allowedHosts ?? []).join(', ')}`;
+            case AUDIT_EVENTS.appRegistered:
+              return `${when(row.at)}  ${detail.clientId ?? '?'} registered with key "${detail.keyName ?? '?'}"`;
+            case AUDIT_EVENTS.appSecretRotated:
+              return `${when(row.at)}  ${detail.clientId ?? '?'} given a new secret with key "${detail.keyName ?? '?'}"`;
+            default:
+              return `${when(row.at)}  ${detail.clientId ?? '?'} updated with key "${detail.keyName ?? '?'}"`;
+          }
+        };
+        return {
+          lines: [
+            'Apps were registered or changed with a registration key, or a key was made. If that was you or your tools, nothing to do.',
+            'If not, revoke the key in Settings → Registration keys, then check the apps it touched.',
+            '',
+            ...rows.map(line),
+          ],
+        };
+      },
+    },
   ];
 
   if (options.backupsConfigured) {

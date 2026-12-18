@@ -177,6 +177,9 @@ anything else from a manifest (**Your own app**). The
 [consumer contract](consumer-contract.md#registering) has the manifest's shape, and the
 [examples](../examples/) are three apps that sign in to it.
 
+To let a deploy script or coding agent register apps without the console, make a
+[registration key](registration-keys.md) in **Settings → Registration keys**.
+
 If the apps an instance has are part of its configuration rather than something somebody clicks,
 put them in a seed file. It is applied on every boot, creates and updates but never deletes, and a
 broken one is logged rather than stopping the server.

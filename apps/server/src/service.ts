@@ -7,6 +7,8 @@ import { createApps, type Apps } from './admin/apps.js';
 import { createGrants, type Grants } from './authz/grants.js';
 import { createGroups, type Groups } from './admin/groups.js';
 import { adminRouter } from './admin/routes.js';
+import { createRegistrationKeys } from './admin/registration-keys.js';
+import { registerRouter } from './admin/register-routes.js';
 import { AUDIT_EVENTS } from './audit/events.js';
 import { createAuditWriter } from './audit/writer.js';
 import { accountRouter } from './account/routes.js';
@@ -264,6 +266,7 @@ export async function createService(config: ServiceConfig, logger: Logger, overr
   const sessionControl = createSessionControl(db, provider, backchannel);
   const deviceCookieName = deviceCookieNameFor(secureCookies);
   const apps = createApps({ db, hasher, audit });
+  const registrationKeys = createRegistrationKeys({ db, hasher, audit });
   const groups = createGroups({
     db,
     audit,
@@ -358,7 +361,8 @@ export async function createService(config: ServiceConfig, logger: Logger, overr
       }),
       inviteRouter({ invites, consoleDist, operatorDisplayName }),
       accountRouter({ db, grants, sessions: sessionControl, auth: consoleAuth, hasher, passwords, throttle, totp, webauthn, trustedDevices, deviceCookieName, audit, publicBase: config.ISSUER, approvals }),
-      adminRouter({ db, issuer: config.ISSUER, apps, grants, groups, settings, mail, operatorDisplayName, auth: consoleAuth, invites, sessions: sessionControl, trustedDevices, audit, readiness, backupsConfigured: Boolean(config.BACKUP_S3_BUCKET) }),
+      adminRouter({ db, issuer: config.ISSUER, apps, grants, groups, registrationKeys, settings, mail, operatorDisplayName, auth: consoleAuth, invites, sessions: sessionControl, trustedDevices, audit, readiness, backupsConfigured: Boolean(config.BACKUP_S3_BUCKET) }),
+      registerRouter({ issuer: config.ISSUER, apps, grants, keys: registrationKeys, throttle, audit }),
       setupRouter({ setup, consoleDist, operatorDisplayName }),
       signinRouter({ issuer: config.ISSUER, auth: consoleAuth, secureCookies, consoleDist }),
       consoleRouter(consoleDist),

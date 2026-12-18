@@ -3,6 +3,15 @@
 Dates are when the work landed on `main` and was deployed. Before v0.1.0 this repository was
 private; the entries below summarise how it got here rather than listing every commit.
 
+## Unreleased
+
+- **Registration keys** (AUTH-ADR-011). The owner makes a key in Settings → Registration keys; a
+  deploy script or coding agent holding it registers a web app from its manifest with
+  `PUT /api/register/apps/:clientId` and gets the client secret back, with no trip to the console.
+  Keys are limited to the hosts they list and the apps keys registered, never remove a role in use,
+  and every use is audited and emailed to the alert recipients. See
+  [docs/registration-keys.md](docs/registration-keys.md). Migration `0013_registration_key` (expand).
+
 ## v0.1.0 — 2026-09-17
 
 The first public release, under [Apache-2.0](LICENSE). Running in production with Immich and a

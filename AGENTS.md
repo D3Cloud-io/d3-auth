@@ -118,7 +118,7 @@ conformance/           OpenID conformance suite harness (runs in CI)
 security/zap/          nightly authenticated ZAP scan
 .semgrep/              custom rules (d3auth.yml) and their self-tests
 scripts/               dev-env.mjs (writes .env), shipyard-labels.sh (image labels)
-docs/                  install.md, consumer-contract.md, runbooks/ (deploy, upgrade-rollback, backup-restore,
+docs/                  install.md, consumer-contract.md, registration-keys.md, runbooks/ (deploy, upgrade-rollback, backup-restore,
                        key-rotation, sealed-admin, break-glass)
 ```
 Never hand-edit: `apps/server/src/generated/` (Prisma client), `dist/`, `pnpm-lock.yaml` (let pnpm write it),
@@ -136,7 +136,8 @@ Never hand-edit: `apps/server/src/generated/` (Prisma client), `dist/`, `pnpm-lo
   hashed client secrets shown once. Boot refuses without `KEK`, `PEPPER`, `COOKIE_KEYS`.
 - **Every mutation and auth event writes an audit row.** Logs never contain tokens, secrets, passwords or codes.
 - **Anti-features**: no dynamic client registration, no WebFinger, no wildcard redirect URIs, no telemetry, no
-  social login, no public signup.
+  social login, no public signup. Registration keys (below) are not dynamic registration: no key, no
+  registration, and only the owner makes keys.
 - **Throttle before hashing**: per-account 4 free → doubling to 10 min (soft, never lockout); per-IP
   (`CF-Connecting-IP`) 20 free → doubling.
 - **Cookies**: `__Host-` prefix, `Secure; HttpOnly; SameSite=Lax; Path=/` — set the provider cookie path to `/`, not
@@ -184,6 +185,20 @@ PKCE, `d3constellation://oauth/d3auth`); D3 Auth has no native password sign-in.
 - `/.well-known/d3-app.json` (`src/wellknown/d3-app.ts`); the `app-contract` CI job runs the d3-app-contract suite
   with no token (the contract repo and image are public); when the image cannot be pulled, `contract-suite` writes
   the reason to its summary and `app-contract` is skipped, never green (CON-T-002).
+
+## Registration keys (AUTH-ADR-011)
+An owner-issued key (`d3ak_<lookup>_<secret>`, Settings → Registration keys) registers **web** apps from a manifest
+without the console: `PUT /api/register/apps/:clientId` with `Authorization: Bearer`, idempotent, answering 201 with
+the client secret the first time. Code: `src/admin/registration-keys.ts` (service, host rules),
+`src/admin/register-routes.ts` (API), alert rule `registration_key_used`. Docs: [docs/registration-keys.md](docs/registration-keys.md).
+- A key may only use addresses on its host list, only change apps a key registered (`app.registered_by_key_id`),
+  never remove a role in use, never touch people/groups/grants/settings. Keep it that narrow.
+- The actor on every audit row is the owner who made the key, with `via: registration_key` in the detail; a key
+  dies when its owner is no longer an active owner.
+- Refusals are problem+json (Bearer requests, `console/problems.ts`): read `code`, not `error`. Don't reuse a code
+  the contract registers (`not_allowed` means `forbidden_role`).
+- Coding agents: register a new app with the key in `D3AUTH_REGISTRATION_KEY` rather than asking the owner to
+  paste a manifest; never print the returned secret into a log or chat, write it straight into the app's env.
 
 ## Conventions
 - TypeScript strict, ESM, `typescript-eslint` strictTypeChecked; unused args start with `_`; `eqeqeq`; no empty

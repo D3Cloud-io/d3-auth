@@ -140,7 +140,9 @@ const handle = createBackchannelHandler({
 
 Apps are registered by the owner in the console: **Apps → Add an app**. An app D3 Auth already
 knows (Immich, for now) is added from the picker by giving its address; anything else is
-registered from a manifest. Roles are declared there and nowhere else — the console cannot invent
+registered from a manifest. A deploy script or coding agent holding an owner-issued
+[registration key](registration-keys.md) can register a web app from the same manifest without the
+console, and gets the client secret back in the answer. Roles are declared there and nowhere else — the console cannot invent
 a role your app has never heard of.
 
 ```json
